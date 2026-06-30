@@ -655,6 +655,9 @@ export function resolvePythonImport(rawImport, specifiers, file, ctx) {
     return [];
   }
 
+  const projectRootMatches = resolvePythonProjectRootProbe(tailSegments, specifiers, ctx);
+  if (projectRootMatches.length > 0) return projectRootMatches;
+
   const importerParts = importerDir ? importerDir.split('/').filter(Boolean) : [];
   for (let i = importerParts.length; i >= 0; i--) {
     const rootParts = importerParts.slice(0, i);
@@ -662,6 +665,32 @@ export function resolvePythonImport(rawImport, specifiers, file, ctx) {
     const matches = resolvePythonProbe(candidateModule, specifiers, ctx);
     if (matches.length > 0) return matches;
   }
+  return [];
+}
+
+function resolvePythonProjectRootProbe(moduleParts, specifiers, ctx) {
+  if (moduleParts.length === 0) return [];
+
+  const base = moduleParts.join('/');
+  const packageInit = `${base}/__init__.py`;
+  const moduleFile = `${base}.py`;
+  const matches = [];
+
+  if (ctx.fileSet.has(packageInit)) {
+    matches.push(packageInit);
+    if (Array.isArray(specifiers)) {
+      for (const spec of specifiers) {
+        if (!spec || spec === '*' || spec.includes('.')) continue;
+        const subFile = `${base}/${spec}.py`;
+        const subInit = `${base}/${spec}/__init__.py`;
+        if (ctx.fileSet.has(subInit)) matches.push(subInit);
+        else if (ctx.fileSet.has(subFile)) matches.push(subFile);
+      }
+    }
+    return matches;
+  }
+
+  if (ctx.fileSet.has(moduleFile)) return [moduleFile];
   return [];
 }
 

@@ -450,6 +450,26 @@ describe('extract-import-map.mjs — Python resolver', () => {
     ]);
   });
 
+  it('resolves absolute intra-project python imports from the project root', () => {
+    projectRoot = setupTree({
+      'cli.py': `from core.egos import X\n`,
+      'core/__init__.py': '',
+      'core/egos.py': `class X: pass\n`,
+    });
+
+    const result = runScript(projectRoot, {
+      projectRoot,
+      files: [
+        { path: 'cli.py', language: 'python', fileCategory: 'code' },
+        { path: 'core/__init__.py', language: 'python', fileCategory: 'code' },
+        { path: 'core/egos.py', language: 'python', fileCategory: 'code' },
+      ],
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.output.importMap['cli.py']).toEqual(['core/egos.py']);
+  });
+
   it('drops python external package imports', () => {
     projectRoot = setupTree({
       'app.py': `import os\nimport sys\nimport requests\nfrom datetime import datetime\nfrom .local import thing\n`,
